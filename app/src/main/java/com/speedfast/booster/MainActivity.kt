@@ -404,43 +404,136 @@ class MainActivity : Activity() {
     }
 
     private fun showGames() {
-        resetPage("My Games", "Choose a game to launch")
+        resetPage("Games", "Discover and download popular games")
 
-        val games = getGames()
-        if (games.isEmpty()) {
-            content.addView(
-                text(
-                    "No games were detected. Android may not identify every game automatically.",
-                    14f,
-                    muted
+        val searchBox = EditText(this).apply {
+            hint = "Search games..."
+            textSize = 14f
+            singleLine = true
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = rounded(Color.rgb(245, 246, 249), 24)
+        }
+        content.addView(searchBox, LinearLayout.LayoutParams(-1, dp(52)))
+        gap(20)
+
+        fun openStore(packageName: String, gameName: String) {
+            try {
+                val market = Intent(
+                    Intent.ACTION_VIEW,
+                    android.net.Uri.parse("market://details?id=$packageName")
                 )
-            )
-            return
+                startActivity(market)
+            } catch (_: Exception) {
+                val web = Intent(
+                    Intent.ACTION_VIEW,
+                    android.net.Uri.parse(
+                        "https://play.google.com/store/search?q=" +
+                            android.net.Uri.encode(gameName) + "&c=apps"
+                    )
+                )
+                startActivity(web)
+            }
         }
 
-        games.forEach { app ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = rounded(white, 18)
-                setOnClickListener { launchGame(app.packageName) }
-            }
+        val recommended = listOf(
+            Triple("Free Fire", "com.dts.freefireth", "🔥"),
+            Triple("PUBG MOBILE", "com.tencent.ig", "🎯"),
+            Triple("Call of Duty: Mobile", "com.activision.callofduty.shooter", "🔫")
+        )
 
-            val icon = ImageView(this).apply {
-                setImageDrawable(app.loadIcon(packageManager))
-            }
-            row.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val fpsGames = listOf(
+            Triple("Free Fire MAX", "com.dts.freefiremax", "🔥"),
+            Triple("Modern Combat 5", "com.gameloft.android.ANMP.GloftM5HM", "🎮"),
+            Triple("Critical Ops", "com.criticalforceentertainment.criticalops", "🎯")
+        )
 
-            row.addView(
-                text(app.loadLabel(packageManager).toString(), 15f, dark, true).apply {
-                    setPadding(dp(12), 0, 0, 0)
-                },
-                LinearLayout.LayoutParams(0, -2, 1f)
+        val shooterGames = listOf(
+            Triple("PUBG MOBILE", "com.tencent.ig", "🪖"),
+            Triple("Call of Duty: Mobile", "com.activision.callofduty.shooter", "🔫"),
+            Triple("Standoff 2", "com.axlebolt.standoff2", "💥")
+        )
+
+        fun addGameSection(
+            title: String,
+            games: List<Triple<String, String, String>>
+        ) {
+            content.addView(
+                text(title, 18f, dark, true).apply {
+                    setPadding(0, dp(5), 0, dp(12))
+                }
             )
-            row.addView(text("PLAY  ›", 12f, red, true))
-            content.addView(row)
-            gap(9)
+
+            val horizontal = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+            }
+            val items = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+
+            games.forEach { game ->
+                val gameCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                    background = rounded(Color.rgb(247, 247, 250), 20)
+                }
+
+                val top = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+
+                top.addView(
+                    text(game.third, 34f),
+                    LinearLayout.LayoutParams(dp(52), dp(52))
+                )
+                val info = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(9), 0, 0, 0)
+                }
+                info.addView(text(game.first, 14f, dark, true))
+                info.addView(text("Action • Online", 11f, muted))
+                top.addView(info)
+
+                gameCard.addView(top)
+                gapInside(gameCard, 14)
+
+                gameCard.addView(
+                    actionButton("Download") {
+                        openStore(game.second, game.first)
+                    },
+                    LinearLayout.LayoutParams(-1, dp(46))
+                )
+
+                items.addView(
+                    gameCard,
+                    LinearLayout.LayoutParams(dp(235), -2).apply {
+                        rightMargin = dp(12)
+                    }
+                )
+            }
+
+            horizontal.addView(items)
+            content.addView(horizontal)
+            gap(22)
+        }
+
+        addGameSection("Recommended for You", recommended)
+        addGameSection("FPS Games", fpsGames)
+        addGameSection("Shooter Games", shooterGames)
+
+        searchBox.setOnEditorActionListener { _, _, _ ->
+            val query = searchBox.text.toString().trim()
+            if (query.isNotEmpty()) {
+                val intent = Intent(
+                    Intent.ACTION_VIEW,
+                    android.net.Uri.parse(
+                        "https://play.google.com/store/search?q=" +
+                            android.net.Uri.encode(query) + "&c=apps"
+                    )
+                )
+                startActivity(intent)
+            }
+            true
         }
     }
 
