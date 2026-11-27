@@ -5,6 +5,8 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -31,6 +33,9 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var ramProgress: ProgressBar
     private lateinit var storageProgress: ProgressBar
+    private lateinit var mainLayout: LinearLayout
+    private lateinit var gameCount: TextView
+    private lateinit var gameList: LinearLayout
     private lateinit var autoCleanButton: Button
 
     private val bg = Color.rgb(7, 12, 10)
@@ -43,9 +48,160 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
-        buildDashboard()
+        setContentView(R.layout.activity_main)
+
+        ramText = findViewById(R.id.ramText)
+        storageText = findViewById(R.id.storageText)
+        statusText = findViewById(R.id.statusText)
+        ramProgress = findViewById(R.id.ramProgress)
+        storageProgress = findViewById(R.id.storageProgress)
+        mainLayout = findViewById(R.id.mainLayout)
+        gameCount = findViewById(R.id.gameCount)
+        gameList = findViewById(R.id.gameList)
+
+        findViewById<Button>(R.id.themeButton).setOnClickListener {
+            showThemeSelector()
+        }
+
+        loadGames()
+        val savedTheme = getSharedPreferences("app_theme", MODE_PRIVATE)
+            .getString("theme", "Neon Green") ?: "Neon Green"
+        applyTheme(savedTheme)
+
+        findViewById<Button>(R.id.boostButton).setOnClickListener {
+            refreshStats()
+            Toast.makeText(this, "BOOST CHECK COMPLETE", Toast.LENGTH_SHORT).show()
+        }
+
+        findViewById<Button>(R.id.cleanAllButton).setOnClickListener {
+            startBatchCacheClean()
+        }
+
         refreshStats()
         consumeBatchResult()
+    }
+
+    private fun loadGames() {
+        gameList.removeAllViews()
+
+        val games = packageManager.getInstalledApplications(0)
+            .filter {
+                android.os.Build.VERSION.SDK_INT >= 26 &&
+                    it.category == ApplicationInfo.CATEGORY_GAME &&
+                    packageManager.getLaunchIntentForPackage(it.packageName) != null
+            }
+            .sortedBy {
+                it.loadLabel(packageManager).toString().lowercase()
+            }
+
+        gameCount.text = "${games.size} GAMES"
+
+        if (games.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "No games detected. Some games may not be categorized by Android."
+                textSize = 13f
+                setTextColor(muted)
+                setPadding(dp(14), dp(18), dp(14), dp(18))
+            }
+            gameList.addView(empty)
+            return
+        }
+
+        games.forEach { app ->
+            val gameButton = Button(this).apply {
+                text = "🎮  ${app.loadLabel(packageManager)}"
+                textSize = 13f
+                setTextColor(white)
+                setBackgroundTintList(ColorStateList.valueOf(panel))
+                setOnClickListener {
+                    val launchIntent =
+                        packageManager.getLaunchIntentForPackage(app.packageName)
+                    if (launchIntent != null) {
+                        startActivity(launchIntent)
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Could not launch game",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+
+            gameList.addView(
+                gameButton,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(52)
+                ).apply {
+                    bottomMargin = dp(7)
+                }
+            )
+        }
+    }
+
+    private fun showThemeSelector() {
+        val themes = arrayOf(
+            "Neon Green",
+            "Cyber Blue",
+            "Purple",
+            "Red Gaming",
+            "Gold",
+            "Cyber Teal"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("CHOOSE YOUR THEME")
+            .setItems(themes) { _, which ->
+                applyTheme(themes[which])
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
+    }
+
+    private fun applyTheme(name: String) {
+        val accent = when (name) {
+            "Cyber Blue" -> Color.rgb(0, 190, 255)
+            "Purple" -> Color.rgb(190, 90, 255)
+            "Red Gaming" -> Color.rgb(255, 55, 75)
+            "Gold" -> Color.rgb(255, 190, 40)
+            "Cyber Teal" -> Color.rgb(0, 230, 190)
+            else -> Color.rgb(57, 255, 20)
+        }
+
+        val dark = Color.rgb(8, 13, 11)
+        val buttonColor = Color.rgb(25, 37, 30)
+
+        mainLayout.setBackgroundColor(dark)
+
+        findViewById<Button>(R.id.boostButton).apply {
+            backgroundTintList = ColorStateList.valueOf(accent)
+            setTextColor(Color.BLACK)
+        }
+
+        findViewById<Button>(R.id.themeButton).apply {
+            backgroundTintList = ColorStateList.valueOf(buttonColor)
+            setTextColor(accent)
+        }
+
+        findViewById<Button>(R.id.cleanAllButton).apply {
+            backgroundTintList = ColorStateList.valueOf(buttonColor)
+            setTextColor(accent)
+        }
+
+        ramText.setTextColor(accent)
+        storageText.setTextColor(accent)
+        statusText.setTextColor(accent)
+        gameCount.setTextColor(accent)
+        ramProgress.progressTintList = ColorStateList.valueOf(accent)
+        storageProgress.progressTintList = ColorStateList.valueOf(accent)
+
+        getSharedPreferences("app_theme", MODE_PRIVATE)
+            .edit()
+            .putString("theme", name)
+            .apply()
+
+        Toast.makeText(this, "$name theme applied", Toast.LENGTH_SHORT).show()
     }
 
     private fun buildDashboard() {
@@ -418,8 +574,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::autoCleanButton.isInitialized) {
-            updateAutoCleanButton()
+        if (::ramText.isInitialized) {
+            refreshStats()
             consumeBatchResult()
         }
     }
