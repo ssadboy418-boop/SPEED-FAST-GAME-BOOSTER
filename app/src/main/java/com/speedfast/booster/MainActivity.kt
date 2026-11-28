@@ -409,7 +409,7 @@ class MainActivity : Activity() {
         val searchBox = EditText(this).apply {
             hint = "Search games..."
             textSize = 14f
-            singleLine = true
+            isSingleLine = true
             setPadding(dp(16), dp(12), dp(16), dp(12))
             background = rounded(Color.rgb(245, 246, 249), 24)
         }
